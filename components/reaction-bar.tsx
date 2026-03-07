@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { cn } from "@/lib/utils"
+import { supabase } from "@/lib/supabase"
 
 interface Reaction {
   emoji: string
@@ -10,25 +11,80 @@ interface Reaction {
 }
 
 interface ReactionBarProps {
+  messageId: string
   reactions: Reaction[]
 }
 
-export function ReactionBar({ reactions: initialReactions }: ReactionBarProps) {
-  const [reactions, setReactions] = useState(initialReactions)
+const DEFAULT_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥"]
 
-  const toggleReaction = (index: number) => {
+export function ReactionBar({ messageId, reactions: initial }: ReactionBarProps) {
+  const [reactions, setReactions] = useState<Reaction[]>(
+    DEFAULT_REACTIONS.map((emoji) => {
+      const existing = initial.find((r) => r.emoji === emoji)
+      return (
+        existing || {
+          emoji,
+          count: 0,
+          reacted: false,
+        }
+      )
+    })
+  )
+  const toggleReaction = async (index: number) => {
+  const reaction = reactions[index]
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    alert("ログインしてください")
+    return
+  }
+
+  if (reaction.reacted) {
+    const { error } = await supabase
+      .from("reactions")
+      .delete()
+      .eq("message_id", messageId)
+      .eq("emoji", reaction.emoji)
+      .eq("user_id", user.id)
+
+    if (error) {
+      console.error(error)
+      return
+    }
+
     setReactions((prev) =>
       prev.map((r, i) =>
         i === index
-          ? {
-              ...r,
-              reacted: !r.reacted,
-              count: r.reacted ? r.count - 1 : r.count + 1,
-            }
+          ? { ...r, reacted: false, count: Math.max(r.count - 1, 0) }
+          : r
+      )
+    )
+  } else {
+    const { error } = await supabase.from("reactions").insert([
+      {
+        message_id: messageId,
+        emoji: reaction.emoji,
+        user_id: user.id,
+      },
+    ])
+
+    if (error) {
+      console.error(error)
+      return
+    }
+
+    setReactions((prev) =>
+      prev.map((r, i) =>
+        i === index
+          ? { ...r, reacted: true, count: r.count + 1 }
           : r
       )
     )
   }
+}
 
   return (
     <div className="flex flex-wrap gap-1.5">

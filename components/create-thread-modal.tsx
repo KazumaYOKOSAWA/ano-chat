@@ -1,6 +1,6 @@
-"use client"
+"use client";
 
-import { useState } from "react"
+import { useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -9,32 +9,45 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { Label } from "@/components/ui/label"
-import { Plus } from "lucide-react"
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Plus } from "lucide-react";
 
-const MAX_TITLE_LENGTH = 100
-const MAX_CONTENT_LENGTH = 2000
+const MAX_TITLE_LENGTH = 100;
+const MAX_CONTENT_LENGTH = 2000;
 
-export function CreateThreadModal() {
-  const [open, setOpen] = useState(false)
-  const [title, setTitle] = useState("")
-  const [content, setContent] = useState("")
+type Props = {
+  onCreate: (data: { title: string; content: string }) => void;
+};
+
+export function CreateThreadModal({ onCreate }: Props) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
 
   const handleSubmit = () => {
-    // UI only - no logic
-    setTitle("")
-    setContent("")
-    setOpen(false)
-  }
+    if (!title.trim() || !content.trim()) return;
+
+    onCreate({
+      title: title.trim(),
+      content: content.trim(),
+    });
+
+    setTitle("");
+    setContent("");
+    setOpen(false);
+  };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" className="gap-1.5 rounded-xl shadow-sm">
+        <Button
+          size="sm"
+          className="gap-1.5 rounded-xl shadow-sm cursor-pointer"
+        >
           <Plus className="h-4 w-4" />
           New Thread
         </Button>
@@ -46,6 +59,7 @@ export function CreateThreadModal() {
             Start a conversation. Your identity stays anonymous.
           </DialogDescription>
         </DialogHeader>
+
         <div className="flex flex-col gap-4 py-2">
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
@@ -64,6 +78,7 @@ export function CreateThreadModal() {
               className="rounded-xl"
             />
           </div>
+
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="content">Content</Label>
@@ -83,19 +98,24 @@ export function CreateThreadModal() {
             />
           </div>
         </div>
+
         <DialogFooter>
-          <Button variant="ghost" onClick={() => setOpen(false)}>
+          <Button
+            variant="ghost"
+            onClick={() => setOpen(false)}
+            className="cursor-pointer"
+          >
             Cancel
           </Button>
           <Button
             onClick={handleSubmit}
             disabled={!title.trim() || !content.trim()}
-            className="rounded-xl"
+            className="rounded-xl cursor-pointer"
           >
             Post Thread
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

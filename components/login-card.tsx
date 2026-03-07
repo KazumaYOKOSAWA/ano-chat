@@ -1,15 +1,29 @@
-"use client"
+"use client";
 
-import { MessageSquare } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { supabase } from "@/lib/supabase";
+import { MessageSquare } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
-import Link from "next/link"
+} from "@/components/ui/card";
+import Link from "next/link";
+
+const loginWithGoogle = async () => {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: `${location.origin}/home`,
+    },
+  });
+
+  if (error) {
+    console.error(error);
+  }
+};
 
 function GoogleIcon() {
   return (
@@ -31,7 +45,7 @@ function GoogleIcon() {
         fill="#EA4335"
       />
     </svg>
-  )
+  );
 }
 
 export function LoginCard() {
@@ -50,31 +64,17 @@ export function LoginCard() {
       </CardHeader>
       <CardContent className="flex flex-col gap-4 px-8 pb-8 pt-4">
         <Button
+          onClick={loginWithGoogle}
           variant="outline"
-          className="h-11 w-full gap-2.5 rounded-xl border-border/80 text-sm font-medium transition-all hover:shadow-sm"
+          className="h-11 w-full gap-2.5 rounded-xl border-border/80 text-sm font-medium transition-all hover:shadow-sm cursor-pointer"
         >
           <GoogleIcon />
           Continue with Google
         </Button>
-        <div className="relative flex items-center">
-          <div className="flex-1 border-t border-border/60" />
-          <span className="px-3 text-xs text-muted-foreground">or</span>
-          <div className="flex-1 border-t border-border/60" />
-        </div>
-        <Button
-          asChild
-          className="h-11 w-full rounded-xl text-sm font-medium shadow-sm"
-        >
-          <Link href="/home">Enter as Guest</Link>
-        </Button>
-        <p className="text-center text-xs leading-relaxed text-muted-foreground">
-          {"By continuing, you agree to our "}
-          <span className="underline underline-offset-2">Terms</span>
-          {" and "}
-          <span className="underline underline-offset-2">Privacy Policy</span>
-          .
+        <p className="text-center text-xs text-muted-foreground leading-relaxed">
+          Google認証により安全にログインしています。メールアドレスなど最小限の情報のみを使用し、個人情報はプライバシーポリシーに基づいて保護されます。
         </p>
       </CardContent>
     </Card>
-  )
+  );
 }

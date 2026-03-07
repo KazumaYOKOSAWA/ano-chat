@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { useParams } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft, Send } from "lucide-react"
 import { Navbar } from "@/components/navbar"
@@ -9,159 +10,285 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Separator } from "@/components/ui/separator"
+import { ProfileButton } from "@/components/ProfileButton"
+import { supabase } from "@/lib/supabase"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { useCurrentUser } from "@/hooks/useCurrentUser"
+import { FooterNotice } from "@/components/FooterNotice"
 
-const MOCK_THREAD = {
-  id: "1",
-  title: "Does anyone else feel like remote work is isolating?",
-  content:
-    "I've been working remotely for over two years now and while I love the flexibility, there's something about the lack of casual human interaction that really gets to me sometimes. I miss the random hallway conversations, the lunch outings, and even the commute gave me some time to mentally transition between work and home. Does anyone else feel this way? How do you cope with it?",
-  author: "SilentFox_42",
-  createdAt: "2 hours ago",
+function buildReactions(reactions: any[]) {
+  const map: Record<
+    string,
+    { emoji: string; count: number; reacted: boolean }
+  > = {}
+
+  reactions?.forEach((r) => {
+    if (!map[r.emoji]) {
+      map[r.emoji] = {
+        emoji: r.emoji,
+        count: 0,
+        reacted: false,
+      }
+    }
+
+    map[r.emoji].count += 1
+  })
+
+  return Object.values(map)
 }
 
-const MOCK_MESSAGES = [
-  {
-    id: "m1",
-    author: "GhostWriter_88",
-    content:
-      "Totally feel you on this. I started going to a coworking space twice a week and it made a huge difference. Even just being around other people working helps break the monotony.",
-    createdAt: "1h ago",
-    reactions: [
-      { emoji: "\u{1F44D}", count: 12, reacted: false },
-      { emoji: "\u{2764}\u{FE0F}", count: 3, reacted: true },
-      { emoji: "\u{1F525}", count: 5, reacted: false },
-    ],
-  },
-  {
-    id: "m2",
-    author: "MidnightOwl_7",
-    content:
-      "I've been remote for 5 years and honestly it doesn't get easier. What helped me was setting up a strict routine - gym in the morning, work calls between 10-12, deep work in the afternoon, and always logging off by 6.",
-    createdAt: "58m ago",
-    reactions: [
-      { emoji: "\u{1F44D}", count: 8, reacted: true },
-      { emoji: "\u{1F602}", count: 1, reacted: false },
-      { emoji: "\u{1F440}", count: 4, reacted: false },
-    ],
-  },
-  {
-    id: "m3",
-    author: "QuietRebel_55",
-    content:
-      "The commute thing is real. I started taking 'fake commutes' - a 15 minute walk before and after work. It sounds silly but it genuinely helps my brain switch contexts.",
-    createdAt: "45m ago",
-    reactions: [
-      { emoji: "\u{1F44D}", count: 21, reacted: false },
-      { emoji: "\u{2764}\u{FE0F}", count: 9, reacted: false },
-      { emoji: "\u{1F525}", count: 14, reacted: true },
-    ],
-  },
-  {
-    id: "m4",
-    author: "DreamDust_21",
-    content:
-      "Have you tried virtual coworking sessions? There are Discord communities where people just hop on a voice call and work together silently. Sounds weird but it recreates that 'presence' feeling.",
-    createdAt: "30m ago",
-    reactions: [
-      { emoji: "\u{1F44D}", count: 6, reacted: false },
-      { emoji: "\u{1F440}", count: 11, reacted: true },
-      { emoji: "\u{1F602}", count: 2, reacted: false },
-    ],
-  },
-  {
-    id: "m5",
-    author: "NeonShadow_13",
-    content:
-      "I went back to office 3 days a week last month. Hybrid is the sweet spot for me. Full remote was great at first but after a while the walls start closing in. Balance is everything.",
-    createdAt: "15m ago",
-    reactions: [
-      { emoji: "\u{1F44D}", count: 15, reacted: false },
-      { emoji: "\u{2764}\u{FE0F}", count: 7, reacted: false },
-      { emoji: "\u{1F525}", count: 3, reacted: false },
-      { emoji: "\u{1F440}", count: 2, reacted: false },
-    ],
-  },
-]
-
 export default function ThreadDetailPage() {
+  const { id } = useParams()
+  const [thread, setThread] = useState<any>(null)
+  const [messages, setMessages] = useState<any[]>([])
   const [replyText, setReplyText] = useState("")
+  const [loading, setLoading] = useState(true)
+  const { userId: currentUserId } = useCurrentUser()
+
+  useEffect(() => {
+    if (!id) return
+
+    const channel = supabase
+      .channel(`realtime-messages-${id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "messages",
+          filter: `thread_id=eq.${id}`,
+        },
+        async () => {
+          const { data, error } = await supabase
+            .from("messages")
+            .select(`
+              *,
+              profiles:profiles!messages_user_id_profiles_fkey (
+                id,
+                username,
+                avatar_url
+              ),
+              reactions (
+                emoji,
+                user_id
+              )
+            `)
+            .eq("thread_id", id)
+            .order("created_at", { ascending: true })
+
+          if (error) {
+            console.error("realtime message fetch error:", error)
+            return
+          }
+
+          setMessages(data || [])
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [id])
+
+  useEffect(() => {
+    if (!id) return
+
+    const fetchData = async () => {
+      setLoading(true)
+
+      const { data: threadData, error: threadError } = await supabase
+        .from("threads")
+        .select(`
+          *,
+          profiles:profiles!threads_user_id_profiles_fkey (
+            id,
+            username,
+            avatar_url
+          )
+        `)
+        .eq("id", id)
+        .single()
+
+      const { data: messageData, error: messageError } = await supabase
+        .from("messages")
+        .select(`
+          *,
+          profiles:profiles!messages_user_id_profiles_fkey (
+            id,
+            username,
+            avatar_url
+          ),
+          reactions (
+            emoji,
+            user_id
+          )
+        `)
+        .eq("thread_id", id)
+        .order("created_at", { ascending: true })
+
+      if (threadError) console.error("threadError:", threadError)
+      if (messageError) console.error("messageError:", messageError)
+
+      setThread(threadData)
+      setMessages(messageData || [])
+      setLoading(false)
+    }
+
+    fetchData()
+  }, [id])
+
+  const handleSendReply = async () => {
+    if (!replyText.trim()) return
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
+
+    if (authError) {
+      console.error("authError:", authError)
+      return
+    }
+
+    if (!user) {
+      alert("You must be logged in")
+      return
+    }
+
+    const { data, error } = await supabase
+      .from("messages")
+      .insert([
+        {
+          thread_id: id,
+          user_id: user.id,
+          content: replyText,
+        },
+      ])
+      .select(`
+        *,
+        profiles:profiles!messages_user_id_profiles_fkey (
+          id,
+          username,
+          avatar_url
+        ),
+        reactions (
+          emoji,
+          user_id
+        )
+      `)
+      .single()
+
+    if (error) {
+      console.error("insert message error:", error)
+      alert("Failed to send reply")
+      return
+    }
+
+    if (data) {
+      setMessages((prev) => [...prev, data])
+      setReplyText("")
+    }
+  }
+
+  if (loading) return <div className="p-10 text-center">Loading...</div>
+  if (!thread) return <div className="p-10 text-center">Thread not found</div>
+
+  const threadProfileHref =
+    thread.profiles?.id === currentUserId
+      ? "/profile"
+      : `/user/${thread.profiles?.id}`
 
   return (
     <div className="flex min-h-svh flex-col bg-background">
       <Navbar />
+
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        {/* Back link */}
         <Link
           href="/home"
-          className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to threads
         </Link>
 
-        {/* Thread header */}
-        <div className="rounded-2xl border border-border/60 bg-card p-6 shadow-sm">
-          <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl">
-            {MOCK_THREAD.title}
-          </h1>
+        <div className="rounded-2xl border bg-card p-6 shadow-sm">
+          <h1 className="text-xl font-bold sm:text-2xl">{thread.title}</h1>
+
           <div className="mt-3 flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold text-primary">
-              {MOCK_THREAD.author.charAt(0).toUpperCase()}
-            </div>
-            <Badge
-              variant="secondary"
-              className="font-mono text-xs font-normal"
-            >
-              {MOCK_THREAD.author}
-            </Badge>
+            <Link href={threadProfileHref} className="flex items-center gap-2">
+              <Avatar className="h-6 w-6">
+                {thread.profiles?.avatar_url ? (
+                  <AvatarImage
+                    src={thread.profiles.avatar_url}
+                    alt={thread.profiles?.username || "Anonymous"}
+                  />
+                ) : null}
+
+                <AvatarFallback>
+                  {(thread.profiles?.username?.charAt(0) || "?").toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+
+              <Badge variant="secondary" className="font-mono text-xs">
+                {thread.profiles?.username || "Anonymous"}
+              </Badge>
+            </Link>
+
             <span className="text-xs text-muted-foreground">
-              {MOCK_THREAD.createdAt}
+              {new Date(thread.created_at).toLocaleString()}
             </span>
           </div>
+
           <Separator className="my-4" />
-          <p className="text-sm leading-relaxed text-foreground/90">
-            {MOCK_THREAD.content}
-          </p>
+
+          <p className="text-sm leading-relaxed">{thread.content}</p>
         </div>
 
-        {/* Messages section */}
         <div className="mt-8">
           <h2 className="text-sm font-medium text-muted-foreground">
-            {MOCK_MESSAGES.length} replies
+            {messages.length} replies
           </h2>
+
           <div className="mt-4 flex flex-col gap-3">
-            {MOCK_MESSAGES.map((message) => (
-              <MessageCard key={message.id} {...message} />
+            {messages.map((message) => (
+              <MessageCard
+                key={message.id}
+                id={message.id}
+                profiles={message.profiles}
+                content={message.content}
+                createdAt={new Date(message.created_at).toLocaleString()}
+                currentUserId={currentUserId}
+                reactions={buildReactions(message.reactions)}
+              />
             ))}
           </div>
         </div>
       </main>
 
-      {/* Sticky reply area */}
-      <div className="sticky bottom-0 border-t border-border/60 bg-card/80 backdrop-blur-xl supports-[backdrop-filter]:bg-card/60">
+      <div className="sticky bottom-0 border-t bg-card/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-3xl items-end gap-3 px-4 py-4 sm:px-6">
           <Textarea
             placeholder="Write a reply..."
             value={replyText}
             onChange={(e) => setReplyText(e.target.value)}
             rows={1}
-            className="min-h-11 flex-1 resize-none rounded-xl"
-            onInput={(e) => {
-              const target = e.target as HTMLTextAreaElement
-              target.style.height = "auto"
-              target.style.height = `${Math.min(target.scrollHeight, 120)}px`
-            }}
+            className="min-h-11 flex-1 resize-none rounded-xl cursor-text"
           />
+
           <Button
             size="icon"
-            className="h-11 w-11 shrink-0 rounded-xl shadow-sm"
+            className="h-11 w-11 rounded-xl cursor-pointer"
             disabled={!replyText.trim()}
+            onClick={handleSendReply}
           >
             <Send className="h-4 w-4" />
-            <span className="sr-only">Send reply</span>
           </Button>
         </div>
       </div>
+
+      <ProfileButton />
+      <FooterNotice />
     </div>
   )
 }
