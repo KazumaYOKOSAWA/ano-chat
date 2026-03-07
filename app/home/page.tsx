@@ -1,115 +1,165 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { useState, useEffect } from "react"
-import { Navbar } from "@/components/navbar"
-import { ThreadCard } from "@/components/thread-card"
-import { CreateThreadModal } from "@/components/create-thread-modal"
-import { EmptyState } from "@/components/empty-state"
-import { ThreadListSkeleton } from "@/components/loading-skeleton"
-import { supabase } from "@/lib/supabase"
-import { useRouter } from "next/navigation"
-import { initProfile } from "@/lib/initProfile"
-import { ProfileButton } from "@/components/ProfileButton"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { useCurrentUser } from "@/hooks/useCurrentUser"
-import { FooterNotice } from "@/components/FooterNotice"
+import Link from "next/link";
+import { useState, useEffect } from "react";
+import { Navbar } from "@/components/navbar";
+import { ThreadCard } from "@/components/thread-card";
+import { CreateThreadModal } from "@/components/create-thread-modal";
+import { EmptyState } from "@/components/empty-state";
+import { ThreadListSkeleton } from "@/components/loading-skeleton";
+import { supabase } from "@/lib/supabase";
+import { useRouter } from "next/navigation";
+import { initProfile } from "@/lib/initProfile";
+import { ProfileButton } from "@/components/ProfileButton";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { FooterNotice } from "@/components/FooterNotice";
 
 type Thread = {
-  id: string
-  title: string
-  content: string
-  created_at: string
-  user_id: string
-  messages?: { count: number }[]
+  id: string;
+  title: string;
+  content: string;
+  created_at: string;
+  user_id: string;
+  messages?: { count: number }[];
   profiles?: {
-    id?: string
-    username: string | null
-    avatar_url: string | null
-  } | null
-}
+    id?: string;
+    username: string | null;
+    avatar_url: string | null;
+  } | null;
+};
 
 type UserProfile = {
-  id: string
-  username: string | null
-  avatar_url: string | null
-}
+  id: string;
+  username: string | null;
+  avatar_url: string | null;
+};
 
 export default function HomePage() {
-  const [threads, setThreads] = useState<Thread[]>([])
-  const [users, setUsers] = useState<UserProfile[]>([])
+  const [threads, setThreads] = useState<Thread[]>([]);
+  const [users, setUsers] = useState<UserProfile[]>([]);
   //const [currentUserId, setCurrentUserId] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const router = useRouter()
-  const { userId: currentUserId } = useCurrentUser()
-  
-
-  useEffect(() => {
-    initProfile()
-  }, [])
+  const [isLoading, setIsLoading] = useState(true);
+  const router = useRouter();
+  const { userId: currentUserId } = useCurrentUser();
 
   useEffect(() => {
     const fetchHomeData = async () => {
-      setIsLoading(true)
+      setIsLoading(true);
+      setThreads([]);
+      setUsers([]);
 
-      // const {
-      //   data: { user },
-      // } = await supabase.auth.getUser()
-
-      // const myUserId = user?.id ?? null
-      // setCurrentUserId(myUserId)
+      await initProfile();
 
       const { data: threadsData, error: threadsError } = await supabase
         .from("threads")
-        .select(`
-          *,
-          messages(count),
-          profiles:profiles!threads_user_id_profiles_fkey (
-            id,
-            username,
-            avatar_url
-          )
-        `)
-        .order("created_at", { ascending: false })
+        .select(
+          `
+        *,
+        messages(count),
+        profiles:profiles!threads_user_id_profiles_fkey (
+          id,
+          username,
+          avatar_url
+        )
+      `,
+        )
+        .order("created_at", { ascending: false });
 
       if (threadsError) {
-        console.error("threadsError:", threadsError)
+        console.error("threadsError:", threadsError);
       } else {
-        setThreads(threadsData || [])
+        setThreads(threadsData || []);
       }
 
       const { data: usersData, error: usersError } = await supabase
         .from("profiles")
         .select("id, username, avatar_url")
-        .order("created_at", { ascending: false })
+        .order("created_at", { ascending: false });
 
       if (usersError) {
-        console.error("usersError:", usersError)
+        console.error("usersError:", usersError);
       } else {
-        setUsers((usersData || []).filter((u) => u.id !== currentUserId))
+        setUsers((usersData || []).filter((u) => u.id !== currentUserId));
       }
 
-      setIsLoading(false)
+      setIsLoading(false);
+    };
+
+    if (currentUserId !== undefined) {
+      fetchHomeData();
     }
+  }, [currentUserId]);
 
-    fetchHomeData()
-  }, [currentUserId])
+  // useEffect(() => {
+  //   initProfile()
+  // }, [])
 
-  const handleCreateThread = async (data: { title: string; content: string }) => {
+  // useEffect(() => {
+  //   const fetchHomeData = async () => {
+  //     setIsLoading(true)
+
+  //     // const {
+  //     //   data: { user },
+  //     // } = await supabase.auth.getUser()
+
+  //     // const myUserId = user?.id ?? null
+  //     // setCurrentUserId(myUserId)
+
+  //     const { data: threadsData, error: threadsError } = await supabase
+  //       .from("threads")
+  //       .select(`
+  //         *,
+  //         messages(count),
+  //         profiles:profiles!threads_user_id_profiles_fkey (
+  //           id,
+  //           username,
+  //           avatar_url
+  //         )
+  //       `)
+  //       .order("created_at", { ascending: false })
+
+  //     if (threadsError) {
+  //       console.error("threadsError:", threadsError)
+  //     } else {
+  //       setThreads(threadsData || [])
+  //     }
+
+  //     const { data: usersData, error: usersError } = await supabase
+  //       .from("profiles")
+  //       .select("id, username, avatar_url")
+  //       .order("created_at", { ascending: false })
+
+  //     if (usersError) {
+  //       console.error("usersError:", usersError)
+  //     } else {
+  //       setUsers((usersData || []).filter((u) => u.id !== currentUserId))
+  //     }
+
+  //     setIsLoading(false)
+  //   }
+
+  //   fetchHomeData()
+  // }, [currentUserId])
+
+  const handleCreateThread = async (data: {
+    title: string;
+    content: string;
+  }) => {
     const {
       data: { user },
       error: userError,
-    } = await supabase.auth.getUser()
+    } = await supabase.auth.getUser();
 
     if (userError) {
-      console.error(userError)
-      alert("ユーザー情報の取得に失敗しました")
-      return
+      console.error(userError);
+      alert("ユーザー情報の取得に失敗しました");
+      return;
     }
 
     if (!user) {
-      alert("ログインしてください")
-      return
+      alert("ログインしてください");
+      return;
     }
 
     const { data: newThread, error } = await supabase
@@ -121,7 +171,8 @@ export default function HomePage() {
           user_id: user.id,
         },
       ])
-      .select(`
+      .select(
+        `
         *,
         messages(count),
         profiles:profiles!threads_user_id_profiles_fkey (
@@ -129,17 +180,19 @@ export default function HomePage() {
           username,
           avatar_url
         )
-      `)
-      .single()
+      `,
+      )
+      //.maybeSingle()
+      .maybeSingle();
 
     if (error) {
-      console.error(error)
-      alert("スレッド作成に失敗しました")
-      return
+      console.error(error);
+      alert("スレッド作成に失敗しました");
+      return;
     }
 
-    router.push(`/thread/${newThread.id}`)
-  }
+    router.push(`/thread/${newThread.id}`);
+  };
 
   return (
     <div className="min-h-svh bg-background">
@@ -192,9 +245,9 @@ export default function HomePage() {
               </div> */}
               <div className="mt-4 flex flex-col gap-3">
                 {users.map((user) => {
-                  const username = user.username || "Anonymous"
+                  const username = user.username || "Anonymous";
                   const profileHref =
-                    user.id === currentUserId ? "/profile" : `/user/${user.id}`
+                    user.id === currentUserId ? "/profile" : `/user/${user.id}`;
 
                   return (
                     <Link
@@ -219,7 +272,7 @@ export default function HomePage() {
                         </div>
                       </div>
                     </Link>
-                  )
+                  );
                 })}
               </div>
 
@@ -268,7 +321,6 @@ export default function HomePage() {
           </section>
         </div>
       </main>
-      <FooterNotice />
     </div>
-  )
+  );
 }

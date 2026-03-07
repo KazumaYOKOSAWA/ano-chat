@@ -31,7 +31,7 @@ export function Navbar() {
         .from("profiles")
         .select("username")
         .eq("id", user.id)
-        .single();
+        .maybeSingle();
 
       if (profile?.username) {
         setUsername(profile.username);

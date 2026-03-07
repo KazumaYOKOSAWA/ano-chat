@@ -17,7 +17,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useRouter } from "next/navigation";
-import { FooterNotice } from "@/components/FooterNotice";
 
 type Thread = {
   id: string;
@@ -55,7 +54,7 @@ export default function ProfilePage() {
         .from("profiles")
         .select("username, avatar_url")
         .eq("id", user.id)
-        .single();
+        .maybeSingle();
 
       if (error) {
         console.error("profile load error:", error);
@@ -390,7 +389,6 @@ export default function ProfilePage() {
           )}
         </CardContent>
       </Card>
-      <FooterNotice />
     </div>
   );
 }

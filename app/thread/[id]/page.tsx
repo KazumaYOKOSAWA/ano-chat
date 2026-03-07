@@ -1,26 +1,27 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { useParams } from "next/navigation"
-import Link from "next/link"
-import { ArrowLeft, Send } from "lucide-react"
-import { Navbar } from "@/components/navbar"
-import { MessageCard } from "@/components/message-card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
-import { Separator } from "@/components/ui/separator"
-import { ProfileButton } from "@/components/ProfileButton"
-import { supabase } from "@/lib/supabase"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { useCurrentUser } from "@/hooks/useCurrentUser"
-import { FooterNotice } from "@/components/FooterNotice"
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft, Send } from "lucide-react";
+import { Navbar } from "@/components/navbar";
+import { MessageCard } from "@/components/message-card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+import { Separator } from "@/components/ui/separator";
+import { ProfileButton } from "@/components/ProfileButton";
+import { supabase } from "@/lib/supabase";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { FooterNotice } from "@/components/FooterNotice";
+import { Textarea } from "@/components/ui/textarea";
 
 function buildReactions(reactions: any[]) {
   const map: Record<
     string,
     { emoji: string; count: number; reacted: boolean }
-  > = {}
+  > = {};
 
   reactions?.forEach((r) => {
     if (!map[r.emoji]) {
@@ -28,25 +29,25 @@ function buildReactions(reactions: any[]) {
         emoji: r.emoji,
         count: 0,
         reacted: false,
-      }
+      };
     }
 
-    map[r.emoji].count += 1
-  })
+    map[r.emoji].count += 1;
+  });
 
-  return Object.values(map)
+  return Object.values(map);
 }
 
 export default function ThreadDetailPage() {
-  const { id } = useParams()
-  const [thread, setThread] = useState<any>(null)
-  const [messages, setMessages] = useState<any[]>([])
-  const [replyText, setReplyText] = useState("")
-  const [loading, setLoading] = useState(true)
-  const { userId: currentUserId } = useCurrentUser()
+  const { id } = useParams();
+  const [thread, setThread] = useState<any>(null);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [replyText, setReplyText] = useState("");
+  const [loading, setLoading] = useState(true);
+  const { userId: currentUserId } = useCurrentUser();
 
   useEffect(() => {
-    if (!id) return
+    if (!id) return;
 
     const channel = supabase
       .channel(`realtime-messages-${id}`)
@@ -61,7 +62,8 @@ export default function ThreadDetailPage() {
         async () => {
           const { data, error } = await supabase
             .from("messages")
-            .select(`
+            .select(
+              `
               *,
               profiles:profiles!messages_user_id_profiles_fkey (
                 id,
@@ -72,47 +74,51 @@ export default function ThreadDetailPage() {
                 emoji,
                 user_id
               )
-            `)
+            `,
+            )
             .eq("thread_id", id)
-            .order("created_at", { ascending: true })
+            .order("created_at", { ascending: true });
 
           if (error) {
-            console.error("realtime message fetch error:", error)
-            return
+            console.error("realtime message fetch error:", error);
+            return;
           }
 
-          setMessages(data || [])
-        }
+          setMessages(data || []);
+        },
       )
-      .subscribe()
+      .subscribe();
 
     return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [id])
+      supabase.removeChannel(channel);
+    };
+  }, [id]);
 
   useEffect(() => {
-    if (!id) return
+    if (!id) return;
 
     const fetchData = async () => {
-      setLoading(true)
+      setLoading(true);
 
       const { data: threadData, error: threadError } = await supabase
         .from("threads")
-        .select(`
+        .select(
+          `
           *,
           profiles:profiles!threads_user_id_profiles_fkey (
             id,
             username,
             avatar_url
           )
-        `)
+        `,
+        )
         .eq("id", id)
-        .single()
+        .maybeSingle();
 
       const { data: messageData, error: messageError } = await supabase
         .from("messages")
-        .select(`
+        .select(
+          `
           *,
           profiles:profiles!messages_user_id_profiles_fkey (
             id,
@@ -123,37 +129,38 @@ export default function ThreadDetailPage() {
             emoji,
             user_id
           )
-        `)
+        `,
+        )
         .eq("thread_id", id)
-        .order("created_at", { ascending: true })
+        .order("created_at", { ascending: true });
 
-      if (threadError) console.error("threadError:", threadError)
-      if (messageError) console.error("messageError:", messageError)
+      if (threadError) console.error("threadError:", threadError);
+      if (messageError) console.error("messageError:", messageError);
 
-      setThread(threadData)
-      setMessages(messageData || [])
-      setLoading(false)
-    }
+      setThread(threadData);
+      setMessages(messageData || []);
+      setLoading(false);
+    };
 
-    fetchData()
-  }, [id])
+    fetchData();
+  }, [id]);
 
   const handleSendReply = async () => {
-    if (!replyText.trim()) return
+    if (!replyText.trim()) return;
 
     const {
       data: { user },
       error: authError,
-    } = await supabase.auth.getUser()
+    } = await supabase.auth.getUser();
 
     if (authError) {
-      console.error("authError:", authError)
-      return
+      console.error("authError:", authError);
+      return;
     }
 
     if (!user) {
-      alert("You must be logged in")
-      return
+      alert("You must be logged in");
+      return;
     }
 
     const { data, error } = await supabase
@@ -165,7 +172,8 @@ export default function ThreadDetailPage() {
           content: replyText,
         },
       ])
-      .select(`
+      .select(
+        `
         *,
         profiles:profiles!messages_user_id_profiles_fkey (
           id,
@@ -176,28 +184,29 @@ export default function ThreadDetailPage() {
           emoji,
           user_id
         )
-      `)
-      .single()
+      `,
+      )
+      .maybeSingle();
 
     if (error) {
-      console.error("insert message error:", error)
-      alert("Failed to send reply")
-      return
+      console.error("insert message error:", error);
+      alert("Failed to send reply");
+      return;
     }
 
     if (data) {
-      setMessages((prev) => [...prev, data])
-      setReplyText("")
+      setMessages((prev) => [...prev, data]);
+      setReplyText("");
     }
-  }
+  };
 
-  if (loading) return <div className="p-10 text-center">Loading...</div>
-  if (!thread) return <div className="p-10 text-center">Thread not found</div>
+  if (loading) return <div className="p-10 text-center">Loading...</div>;
+  if (!thread) return <div className="p-10 text-center">Thread not found</div>;
 
   const threadProfileHref =
     thread.profiles?.id === currentUserId
       ? "/profile"
-      : `/user/${thread.profiles?.id}`
+      : `/user/${thread.profiles?.id}`;
 
   return (
     <div className="flex min-h-svh flex-col bg-background">
@@ -288,7 +297,6 @@ export default function ThreadDetailPage() {
       </div>
 
       <ProfileButton />
-      <FooterNotice />
     </div>
-  )
+  );
 }
