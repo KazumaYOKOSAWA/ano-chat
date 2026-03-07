@@ -14,36 +14,23 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { supabase } from "@/lib/supabase";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 export function Navbar() {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
-  const [username, setUsername] = useState<string>("");
-
-  useEffect(() => {
-    const fetchProfile = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("username")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (profile?.username) {
-        setUsername(profile.username);
-      }
-    };
-
-    fetchProfile();
-  }, []);
+  const { userId, username } = useCurrentUser();
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
-    router.push("/login");
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        console.error("Logout error:", error);
+      }
+      // リダイレクトは useCurrentUser フックで処理される
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
   };
 
   return (

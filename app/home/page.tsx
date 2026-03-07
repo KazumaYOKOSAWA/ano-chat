@@ -9,7 +9,6 @@ import { EmptyState } from "@/components/empty-state";
 import { ThreadListSkeleton } from "@/components/loading-skeleton";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { initProfile } from "@/lib/initProfile";
 import { ProfileButton } from "@/components/ProfileButton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
@@ -41,20 +40,20 @@ export default function HomePage() {
   //const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
-  const { userId: currentUserId } = useCurrentUser();
+  //const { userId: currentUserId } = useCurrentUser();
+  const { userId: currentUserId, loading: authLoading } = useCurrentUser()
 
   useEffect(() => {
-    const fetchHomeData = async () => {
-      setIsLoading(true);
-      setThreads([]);
-      setUsers([]);
+  if (authLoading) return
 
-      await initProfile();
+  const fetchHomeData = async () => {
+    setIsLoading(true)
+    setThreads([])
+    setUsers([])
 
-      const { data: threadsData, error: threadsError } = await supabase
-        .from("threads")
-        .select(
-          `
+    const { data: threadsData, error: threadsError } = await supabase
+      .from("threads")
+      .select(`
         *,
         messages(count),
         profiles:profiles!threads_user_id_profiles_fkey (
@@ -62,85 +61,31 @@ export default function HomePage() {
           username,
           avatar_url
         )
-      `,
-        )
-        .order("created_at", { ascending: false });
+      `)
+      .order("created_at", { ascending: false })
 
-      if (threadsError) {
-        console.error("threadsError:", threadsError);
-      } else {
-        setThreads(threadsData || []);
-      }
-
-      const { data: usersData, error: usersError } = await supabase
-        .from("profiles")
-        .select("id, username, avatar_url")
-        .order("created_at", { ascending: false });
-
-      if (usersError) {
-        console.error("usersError:", usersError);
-      } else {
-        setUsers((usersData || []).filter((u) => u.id !== currentUserId));
-      }
-
-      setIsLoading(false);
-    };
-
-    if (currentUserId !== undefined) {
-      fetchHomeData();
+    if (threadsError) {
+      console.error("threadsError:", threadsError)
+    } else {
+      setThreads(threadsData || [])
     }
-  }, [currentUserId]);
 
-  // useEffect(() => {
-  //   initProfile()
-  // }, [])
+    const { data: usersData, error: usersError } = await supabase
+      .from("profiles")
+      .select("id, username, avatar_url")
+      .order("created_at", { ascending: false })
 
-  // useEffect(() => {
-  //   const fetchHomeData = async () => {
-  //     setIsLoading(true)
+    if (usersError) {
+      console.error("usersError:", usersError)
+    } else {
+      setUsers((usersData || []).filter((u) => u.id !== currentUserId))
+    }
 
-  //     // const {
-  //     //   data: { user },
-  //     // } = await supabase.auth.getUser()
+    setIsLoading(false)
+  }
 
-  //     // const myUserId = user?.id ?? null
-  //     // setCurrentUserId(myUserId)
-
-  //     const { data: threadsData, error: threadsError } = await supabase
-  //       .from("threads")
-  //       .select(`
-  //         *,
-  //         messages(count),
-  //         profiles:profiles!threads_user_id_profiles_fkey (
-  //           id,
-  //           username,
-  //           avatar_url
-  //         )
-  //       `)
-  //       .order("created_at", { ascending: false })
-
-  //     if (threadsError) {
-  //       console.error("threadsError:", threadsError)
-  //     } else {
-  //       setThreads(threadsData || [])
-  //     }
-
-  //     const { data: usersData, error: usersError } = await supabase
-  //       .from("profiles")
-  //       .select("id, username, avatar_url")
-  //       .order("created_at", { ascending: false })
-
-  //     if (usersError) {
-  //       console.error("usersError:", usersError)
-  //     } else {
-  //       setUsers((usersData || []).filter((u) => u.id !== currentUserId))
-  //     }
-
-  //     setIsLoading(false)
-  //   }
-
-  //   fetchHomeData()
-  // }, [currentUserId])
+  fetchHomeData()
+}, [authLoading, currentUserId])
 
   const handleCreateThread = async (data: {
     title: string;
