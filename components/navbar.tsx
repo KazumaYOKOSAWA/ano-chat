@@ -15,11 +15,12 @@ import {
 } from "@/components/ui/tooltip";
 import { supabase } from "@/lib/supabase";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export function Navbar() {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
-  const { userId, username } = useCurrentUser();
+  const { userId, username, avatarUrl } = useCurrentUser();
 
   const handleLogout = async () => {
     try {
@@ -70,6 +71,13 @@ export function Navbar() {
           >
             {username || "Anonymous"}
           </Badge>
+
+          <Avatar className="h-6 w-6 hidden sm:flex">
+            {avatarUrl ? <AvatarImage src={avatarUrl} alt={username} /> : null}
+            <AvatarFallback>
+              {(username || "A").charAt(0).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
 
           <Button
             variant="ghost"
